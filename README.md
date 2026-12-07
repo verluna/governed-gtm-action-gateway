@@ -15,3 +15,8 @@ Human-in-the-loop (HITL) execution boundary for revenue and operations agents to
 pip install pytest
 pytest -v
 ```
+
+## MCP Server (Stdlib JSON-RPC 2.0) & HTTP HITL Gateway
+
+- **MCP Server (`action_gateway.mcp_server`):** Exposes strictly `propose_revenue_action` and `list_audit_events` over `stdio` JSON-RPC 2.0. Agents can never self-execute mutations.
+- **HTTP Gateway (`action_gateway.server`):** Exposes `GET /health`, `POST /v1/actions/propose` (returns Slack Block Kit approval cards), and `POST /v1/actions/execute` (requires valid `HMAC-SHA256` human approval token; replay-protected).
