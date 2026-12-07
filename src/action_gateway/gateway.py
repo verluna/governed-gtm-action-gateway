@@ -33,7 +33,7 @@ class GovernedActionGateway:
             raise ValueError("signing_secret must be at least 16 characters")
         self._secret = signing_secret.encode("utf-8")
         self._max_discount_pct = max_discount_pct
-        self._conn = sqlite3.connect(db_path)
+        self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.execute(
             """
             CREATE TABLE IF NOT EXISTS proposals (
@@ -138,3 +138,44 @@ class GovernedActionGateway:
         else:
             rows = self._conn.execute("SELECT proposal_id, event_type, actor FROM audit_log ORDER BY id").fetchall()
         return [(r[0], r[1], r[2]) for r in rows]
+
+
+def build_slack_approval_blocks(proposal: ActionProposal) -> dict[str, Any]:
+    """Build a Slack Block Kit interactive approval card for a pending revenue action."""
+    return {
+        "text": f"Approval required: {proposal.action_type} on {proposal.account_id} ({proposal.proposal_id})",
+        "blocks": [
+            {
+                "type": "header",
+                "text": {"type": "plain_text", "text": f"Human Approval Required: {proposal.action_type}"},
+            },
+            {
+                "type": "section",
+                "fields": [
+                    {"type": "mrkdwn", "text": f"*Proposal ID:*\n`{proposal.proposal_id}`"},
+                    {"type": "mrkdwn", "text": f"*Account:*\n`{proposal.account_id}`"},
+                    {"type": "mrkdwn", "text": f"*Status:*\n`{proposal.status}`"},
+                    {"type": "mrkdwn", "text": f"*Payload:*\n`{json.dumps(proposal.payload, sort_keys=True)}`"},
+                ],
+            },
+            {
+                "type": "actions",
+                "elements": [
+                    {
+                        "type": "button",
+                        "style": "primary",
+                        "text": {"type": "plain_text", "text": "Approve & Execute"},
+                        "action_id": "approve_revenue_action",
+                        "value": proposal.proposal_id,
+                    },
+                    {
+                        "type": "button",
+                        "style": "danger",
+                        "text": {"type": "plain_text", "text": "Reject"},
+                        "action_id": "reject_revenue_action",
+                        "value": proposal.proposal_id,
+                    },
+                ],
+            },
+        ],
+    }
